@@ -1,0 +1,124 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/../src/autoload.php';
+require __DIR__ . '/../src/bootstrap.php';
+
+blackcat_integrity_register_psr4();
+
+use BlackCat\Integrity\Config\IntegrityConfig;
+use BlackCat\Integrity\EvidenceService;
+
+$configPath = $argv[1] ?? getenv('BLACKCAT_INTEGRITY_CONFIG') ?? __DIR__ . '/../config/example.integrity.php';
+$command = $argv[2] ?? 'help';
+$args = array_slice($argv, 3);
+
+$config = IntegrityConfig::fromFile($configPath);
+$service = blackcat_integrity_service($config);
+
+match ($command) {
+    'record' => recordEvidence($service, $args),
+    'list' => listEvidence($service),
+    'ledger:tail' => tailEvidence($service, $args),
+    'ledger:export' => exportEvidence($service, $args),
+    'help' => printHelp(),
+    default => printHelp(1),
+};
+
+function recordEvidence(EvidenceService $service, array $args): void
+{
+    $type = $args[0] ?? null;
+    $context = $args[1] ?? '{}';
+    if ($type === null) {
+        fwrite(STDERR, "Usage: integrity <config> record <type> '{\"key\":\"value\"}'\n");
+        exit(1);
+    }
+    $metadata = json_decode($context, true);
+    if (!is_array($metadata)) {
+        fwrite(STDERR, "Metadata must be JSON object.\n");
+        exit(1);
+    }
+    $entry = $service->record($type, $metadata);
+    echo json_encode($entry, JSON_PRETTY_PRINT) . PHP_EOL;
+}
+
+function listEvidence(EvidenceService $service): void
+{
+    echo json_encode($service->all(), JSON_PRETTY_PRINT) . PHP_EOL;
+}
+
+function printHelp(int $code = 0): never
+{
+    echo <<<TXT
+BlackCat Integrity CLI
+
+Usage:
+  integrity <config> record payout.signature '{"ledger":"...","hash":"..."}'
+  integrity <config> list
+  integrity <config> ledger:tail [limit]
+  integrity <config> ledger:export <format> <output>
+TXT;
+    exit($code);
+}
+
+function tailEvidence(EvidenceService $service, array $args): void
+{
+    $limit = isset($args[0]) ? (int) $args[0] : 10;
+    echo json_encode($service->tail($limit), JSON_PRETTY_PRINT) . PHP_EOL;
+}
+
+function exportEvidence(EvidenceService $service, array $args): void
+{
+    $format = $args[0] ?? null;
+    $output = $args[1] ?? null;
+    if ($format === null || $output === null) {
+        fwrite(STDERR, "Usage: integrity <config> ledger:export <format> <output>\nFormats: raw, payout, compliance\n");
+        exit(1);
+    }
+
+    $entries = $service->all();
+    $data = match ($format) {
+        'payout' => formatPayoutExport($entries),
+        'compliance' => $entries,
+        'raw' => $entries,
+        default => $entries,
+    };
+
+    file_put_contents($output, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    echo "exported to {$output}\n";
+}
+
+/**
+ * @param array<int,array<string,mixed>> $entries
+ * @return array<int,array<string,mixed>>
+ */
+function formatPayoutExport(array $entries): array
+{
+    $stats = [];
+    foreach ($entries as $entry) {
+        $metadata = $entry['metadata'] ?? [];
+        $componentId = $metadata['component_id'] ?? $metadata['component'] ?? null;
+        if (!is_string($componentId) || $componentId === '') {
+            continue;
+        }
+        $tenant = $metadata['tenant_id'] ?? ($metadata['tenant'] ?? 'unknown');
+        $stats[$componentId] ??= ['events' => 0, 'tenants' => []];
+        $stats[$componentId]['events']++;
+        $stats[$componentId]['tenants'][$tenant] = true;
+    }
+
+    $result = [];
+    foreach ($stats as $componentId => $data) {
+        $events = $data['events'] ?? 0;
+        $tenantCount = count($data['tenants'] ?? []);
+        $result[] = [
+            'component_id' => $componentId,
+            'events' => $events,
+            'tenants' => $tenantCount,
+            'avg_per_tenant' => $tenantCount > 0 ? round($events / $tenantCount, 2) : $events,
+        ];
+    }
+
+    return $result;
+}

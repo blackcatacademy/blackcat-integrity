@@ -1,0 +1,40 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/../src/autoload.php';
+require __DIR__ . '/../src/bootstrap.php';
+
+blackcat_integrity_register_psr4();
+
+use BlackCat\Integrity\Config\IntegrityConfig;
+use BlackCat\Integrity\EvidenceSigner;
+use BlackCat\Integrity\Signing\SigningKeyStore;
+
+$configPath = $argv[1] ?? getenv('BLACKCAT_INTEGRITY_CONFIG') ?? __DIR__ . '/../config/example.integrity.php';
+$type = $argv[2] ?? null;
+$data = $argv[3] ?? '{}';
+if ($type === null) {
+    fwrite(STDERR, "Usage: sign <config> <type> '{\"key\":\"value\"}'\n");
+    exit(1);
+}
+$metadata = json_decode($data, true);
+if (!is_array($metadata)) {
+    fwrite(STDERR, "Metadata must be JSON object\n");
+    exit(1);
+}
+
+$config = IntegrityConfig::fromFile($configPath);
+$service = blackcat_integrity_service($config);
+$store = new SigningKeyStore($config);
+$secret = $store->secretKey();
+if ($secret === '') {
+    fwrite(STDERR, "Signing secret key unavailable\n");
+    exit(1);
+}
+
+$signer = new EvidenceSigner($service, $secret);
+$result = $signer->recordAndSign($type, $metadata);
+$result['public_key'] = base64_encode($store->publicKey());
+
+fwrite(STDOUT, json_encode($result, JSON_PRETTY_PRINT) . PHP_EOL);

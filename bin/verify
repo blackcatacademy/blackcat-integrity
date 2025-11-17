@@ -1,0 +1,39 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/../src/autoload.php';
+require __DIR__ . '/../src/bootstrap.php';
+
+blackcat_integrity_register_psr4();
+
+use BlackCat\Integrity\Config\IntegrityConfig;
+use BlackCat\Integrity\Signing\SigningKeyStore;
+use BlackCat\Integrity\Verifier;
+
+$configPath = $argv[1] ?? getenv('BLACKCAT_INTEGRITY_CONFIG') ?? __DIR__ . '/../config/example.integrity.php';
+$file = $argv[2] ?? null;
+if ($file === null || !is_file($file)) {
+    fwrite(STDERR, "Usage: verify <config> <payload.json>\n");
+    exit(1);
+}
+
+$config = IntegrityConfig::fromFile($configPath);
+$store = new SigningKeyStore($config);
+$publicKey = $store->publicKey();
+if ($publicKey === '') {
+    fwrite(STDERR, "Public key missing; set env or generate via sign command\n");
+    exit(1);
+}
+
+$data = json_decode((string) file_get_contents($file), true);
+$entry = $data['entry'] ?? null;
+$signature = isset($data['signature']) ? base64_decode($data['signature'], true) : null;
+if (!is_array($entry) || $signature === false) {
+    fwrite(STDERR, "Invalid payload file\n");
+    exit(1);
+}
+
+$verifier = new Verifier($publicKey);
+$result = $verifier->verifySignature($entry, $signature);
+echo $result ? "VALID\n" : "INVALID\n";

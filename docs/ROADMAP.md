@@ -3,6 +3,16 @@
 - Stage 2 ✅: Evidence storage + governance integration (StorageBridge → `blackcat-storage`, GovernanceBridge → `blackcat-governance` w/ fallback, CLI `ledger:tail`, smoke test updates)
 - Stage 3 ✅: Integration s marketplace payouts a compliance reporting (PayoutBridge, ComplianceBridge, CLI `ledger:export`)
 
+## Stage 3.5 — Web3 anchoring bridge (planned)
+- Produce canonical Merkle/tree roots for “what is installed / what is released” so they can be anchored on-chain.
+- Define ABI-friendly payload encodings for:
+  - `root+uri` mode (cheap baseline),
+  - `full detail` mode (paranoid; chunked or referenced).
+- Provide a verifier-friendly “receipt” format (hashing rules + versioning) shared across:
+  - `blackcat-kernel-contracts` (on-chain registry/controller),
+  - `blackcat-core` (runtime enforcement),
+  - `blackcat-cli` / `blackcat-installer` (operators/bootstrapping).
+
 ## Stage 4 – Cross-Ecosystem Automation
 - Wire blackcat-integrity services into installer/orchestrator pipelines for push-button deployments.
 - Expand contract tests covering dependencies listed in ECOSYSTEM.md.

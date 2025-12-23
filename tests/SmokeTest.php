@@ -7,6 +7,9 @@ require __DIR__ . '/../src/bootstrap.php';
 
 use BlackCat\Integrity\Config\IntegrityConfig;
 use BlackCat\Integrity\EvidenceSigner;
+use BlackCat\Integrity\TrustKernel\CanonicalJson;
+use BlackCat\Integrity\TrustKernel\Sha256Merkle;
+use BlackCat\Integrity\TrustKernel\TrustPolicyV1;
 use BlackCat\Integrity\Signing\SigningKeyStore;
 use BlackCat\Integrity\Verifier;
 
@@ -34,5 +37,22 @@ assert(is_string($signature));
 
 $verifier = new Verifier($public);
 assert($verifier->verifySignature($result['entry'], $signature));
+
+$entries = [
+    'b.txt' => '0x' . hash('sha256', 'b'),
+    'a.txt' => '0x' . hash('sha256', 'a'),
+];
+$root1 = Sha256Merkle::root($entries);
+$root2 = Sha256Merkle::root([
+    'a.txt' => '0x' . hash('sha256', 'a'),
+    'b.txt' => '0x' . hash('sha256', 'b'),
+]);
+assert($root1 === $root2);
+assert(preg_match('/^0x[a-f0-9]{64}$/', $root1) === 1);
+
+$policy = new TrustPolicyV1('root_uri', 180);
+$policyHash1 = $policy->hashBytes32();
+$policyHash2 = CanonicalJson::sha256Bytes32($policy->toArray());
+assert($policyHash1 === $policyHash2);
 
 echo "Integrity smoke test ok\n";

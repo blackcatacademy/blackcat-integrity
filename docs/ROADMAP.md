@@ -1,10 +1,12 @@
 # Integrity – Roadmap
 - Stage 1 ✅: Hashing & notarization API (`EvidenceService`, CLI, SHA-512 ledger, config, telemetry, crypto/messaging bridges, signing keystore, smoke test)
 - Stage 2 ✅: Evidence storage + governance integration (StorageBridge → `blackcat-storage`, GovernanceBridge → `blackcat-governance` w/ fallback, CLI `ledger:tail`, smoke test updates)
-- Stage 3 ✅: Integration s marketplace payouts a compliance reporting (PayoutBridge, ComplianceBridge, CLI `ledger:export`)
+- Stage 3 ✅: Marketplace payouts + compliance reporting integrations (PayoutBridge, ComplianceBridge, CLI `ledger:export`)
 
-## Stage 3.5 — Web3 anchoring bridge (planned)
-- Produce canonical Merkle/tree roots for “what is installed / what is released” so they can be anchored on-chain.
+## Stage 3.5 — Web3 anchoring bridge (in progress)
+- ✅ Canonical Merkle/tree roots for “what is installed / what is released” (`src/TrustKernel/Sha256Merkle.php`).
+- ✅ Canonical trust policy hash (v1) for on-chain `policyHash` (`src/TrustKernel/TrustPolicyV1.php`).
+- ✅ Canonical JSON hashing helper (`src/TrustKernel/CanonicalJson.php`).
 - Define ABI-friendly payload encodings for:
   - `root+uri` mode (cheap baseline),
   - `full detail` mode (paranoid; chunked or referenced).

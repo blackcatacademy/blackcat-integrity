@@ -1,36 +1,35 @@
 # BlackCat Integrity & Compliance Evidence
 
-Repo zaměřené na integritu dat, důkazní materiál (audit trails, hashes, notarization). Integruje `blackcat-crypto`, `blackcat-governance`, `blackcat-security`.
+Integrity, evidence, and notarization primitives for the BlackCat ecosystem.
+Integrates with optional modules like `blackcat-crypto`, `blackcat-governance`, and `blackcat-security`.
 
 ## Stage 1 – Foundation ✅
 
-- **Konfigurace** – `config/example.integrity.php` definuje cestu k ledgeru, telemetrii, podepisovacím klíčům a volitelným napojením na crypto/messaging. Podporuje `${env:}` / `${file:}` placeholders + autogeneruje ed25519 klíče ve složce `var/keys`.
-- **Runtime / CLI** – `bin/integrity <config> record|list`, `bin/sign <config>`, `bin/verify <config>` sdílí společný bootstrap a volitelně šifrují evidence přes `blackcat-crypto` + publikují eventy do `blackcat-messaging`.
-- **Telemetry & Evidence Ledger** – `var/ledger.ndjson` ukládá záznamy se SHA-512 hash a zároveň zvyšuje Prometheus counter `integrity_records_total`.
-- **Signing** – `SigningKeyStore` se stará o rotaci/uložení klíčů a CLI `sign/verify` je používá spolu s libsodium.
-- **Testing** – `tests/SmokeTest.php` ověřuje record/sign/verify flow.
+- **Config** – `config/example.integrity.php` defines ledger path, telemetry, signing keys, and optional bridges. Supports `${env:}` / `${file:}` placeholders and auto-generates Ed25519 keys under `var/keys`.
+- **CLI** – `bin/integrity <config> record|list`, `bin/sign <config>`, `bin/verify <config>` share a common bootstrap. Evidence can be sealed via `blackcat-crypto` and emitted to `blackcat-messaging` when available.
+- **Telemetry & evidence ledger** – `var/ledger.ndjson` stores entries with a SHA-512 hash and increments the Prometheus counter `integrity_records_total`.
+- **Signing** – `SigningKeyStore` manages keys; `bin/sign`/`bin/verify` uses libsodium.
+- **Testing** – `tests/SmokeTest.php` validates the record/sign/verify flow.
 
 ```bash
-export BLACKCAT_INTEGRITY_CONFIG=blackcat-integrity/config/example.integrity.php
-
-php bin/integrity $BLACKCAT_INTEGRITY_CONFIG record payout.signature '{"ledger":"blackcat-payout","hash":"..."}'
-php bin/integrity $BLACKCAT_INTEGRITY_CONFIG list
-php bin/integrity $BLACKCAT_INTEGRITY_CONFIG ledger:tail 5
-php bin/integrity $BLACKCAT_INTEGRITY_CONFIG ledger:export payout var/payout-export.json
-php bin/sign $BLACKCAT_INTEGRITY_CONFIG payout.signature '{"ledger":"blackcat-payout"}' > signed.json
-php bin/verify $BLACKCAT_INTEGRITY_CONFIG signed.json
+php bin/integrity config/example.integrity.php record payout.signature '{"ledger":"blackcat-payout","hash":"..."}'
+php bin/integrity config/example.integrity.php list
+php bin/integrity config/example.integrity.php ledger:tail 5
+php bin/integrity config/example.integrity.php ledger:export payout var/payout-export.json
+php bin/sign config/example.integrity.php payout.signature '{"ledger":"blackcat-payout"}' > signed.json
+php bin/verify config/example.integrity.php signed.json
 ```
 
-Ledger (`var/ledger.ndjson`) ukládá události s SHA-512 hash. Evidence lze volitelně zapečetit (`sealed`) pomocí `blackcat-crypto`. Další pipeline (např. `blackcat-compliance`) může tento soubor uploadovat do bezpečného úložiště/HSM.
+The ledger (`var/ledger.ndjson`) stores events with a SHA-512 hash. Evidence can optionally be sealed (`sealed`) via `blackcat-crypto`. Downstream pipelines (e.g. `blackcat-compliance`) can upload it to secure storage / HSM-backed systems.
 
 ## Stage 2 – Storage & Governance ✅
 
-- **StorageBridge** – evidence se při každém zápisu ukládají i do `blackcat-storage` (`integrity/evidence/<ID>.json`). CLI příkaz `ledger:tail [limit]` rychle zobrazí poslední záznamy.
-- **GovernanceBridge** – pokouší se napojit na `blackcat-governance` (pokud jsou dostupné dependency) a zapisuje audit eventy; pokud není k dispozici, ukládá fallback NDJSON.
-- **Config** – nové sekce `storage` a `governance` v `config/example.integrity.php` + společný bootstrap, aby integrace fungovala i v CLI `bin/integrity`.
+- **StorageBridge** – stores evidence into `blackcat-storage` on every append (`integrity/evidence/<ID>.json`).
+- **GovernanceBridge** – emits audit events to `blackcat-governance` when present; otherwise uses a fallback NDJSON store.
+- **Config** – `storage` and `governance` sections in `config/example.integrity.php` + shared bootstrap.
 
 ## Stage 3 – Marketplace & Compliance ✅
 
-- **PayoutBridge** – evidence s metadaty `component_id` automaticky zapisují payout entries (využívá `blackcat-marketplace` manifests + `blackcat-payout` ledger). CLI `ledger:export payout out.json` generuje export pro payout služby.
-- **ComplianceBridge** – při každé evidenci se vytvoří audit event v `blackcat-compliance` (nebo fallback NDJSON).
-- **CLI** – `ledger:export <format> <output>` umožňuje export dat pro payout/compliance; `ledger:tail` stále dostupný.
+- **PayoutBridge** – evidence with `component_id` metadata can be exported for payout services (`ledger:export payout out.json`).
+- **ComplianceBridge** – creates an audit event in `blackcat-compliance` (or fallback NDJSON) for every record.
+- **CLI** – `ledger:export <format> <output>` supports exports for payout/compliance; `ledger:tail` remains available.

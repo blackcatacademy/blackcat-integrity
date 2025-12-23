@@ -7,6 +7,7 @@
 - ✅ Canonical Merkle/tree roots for “what is installed / what is released” (`src/TrustKernel/Sha256Merkle.php`).
 - ✅ Canonical trust policy hash (v1) for on-chain `policyHash` (`src/TrustKernel/TrustPolicyV1.php`).
 - ✅ Canonical JSON hashing helper (`src/TrustKernel/CanonicalJson.php`).
+- ✅ Baseline `root+uri` receipt format (`src/TrustKernel/RootUriReceiptV1.php`) + URI hashing (`src/TrustKernel/UriHasher.php`).
 - Define ABI-friendly payload encodings for:
   - `root+uri` mode (cheap baseline),
   - `full detail` mode (paranoid; chunked or referenced).

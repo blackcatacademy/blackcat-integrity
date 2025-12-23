@@ -8,8 +8,10 @@ require __DIR__ . '/../src/bootstrap.php';
 use BlackCat\Integrity\Config\IntegrityConfig;
 use BlackCat\Integrity\EvidenceSigner;
 use BlackCat\Integrity\TrustKernel\CanonicalJson;
+use BlackCat\Integrity\TrustKernel\RootUriReceiptV1;
 use BlackCat\Integrity\TrustKernel\Sha256Merkle;
 use BlackCat\Integrity\TrustKernel\TrustPolicyV1;
+use BlackCat\Integrity\TrustKernel\UriHasher;
 use BlackCat\Integrity\Signing\SigningKeyStore;
 use BlackCat\Integrity\Verifier;
 
@@ -54,5 +56,13 @@ $policy = new TrustPolicyV1('root_uri', 180);
 $policyHash1 = $policy->hashBytes32();
 $policyHash2 = CanonicalJson::sha256Bytes32($policy->toArray());
 assert($policyHash1 === $policyHash2);
+
+$uri = 'https://example.com/blackcat/manifest.json';
+$uriHash = UriHasher::sha256Bytes32($uri);
+assert(preg_match('/^0x[a-f0-9]{64}$/', $uriHash) === 1);
+
+$receipt = new RootUriReceiptV1('blackcat.trust.instance_genesis', $root1, $uri, $policy, ['env' => 'test']);
+$receiptHash = $receipt->hashBytes32();
+assert(preg_match('/^0x[a-f0-9]{64}$/', $receiptHash) === 1);
 
 echo "Integrity smoke test ok\n";
